@@ -110,4 +110,4 @@ The exe is then in `target\release`. `cargo test` checks the logic.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The font is JetBrains Mono, under its own license in `assets/JetBrainsMono-OFL.txt`.
+MIT, see [LICENSE](LICENSE). The font is JetBrains Mono, under its own license in `assets/JetBrainsMono-OFL.txt`. The open-source libraries inside `peeko.exe` are listed with their licenses in [CREDITS.txt](CREDITS.txt).
