@@ -229,6 +229,8 @@ const DWELL_MS: f32 = 140.0;
 /// And this long on an icon before its windows show. Once they do, the next icon needs less, but enough to pass over it.
 const PEEK_MS: (f32, f32) = (400.0, 200.0);
 /// The commands you see first. The ones you use move up.
+/// Where /coffee goes.
+const COFFEE: &str = "https://buymeacoffee.com/ivxnzzz";
 const FIRST: [&str; 8] = ["/add", "/timer", "/note", "/clip", "/music", "/pc", "/settings", "/help"];
 
 /// Starts fast and lands softly.
@@ -473,6 +475,7 @@ impl Ui {
                 line("/settings", "size, color, clock and more".into(), "settings", Do::Go(Page::Settings)),
                 line("/help", "how to use peeko".into(), "help", Do::Go(Page::Help)),
                 line("/folder", "open peeko's own files".into(), "folder", Do::Act(Act::Folder)),
+                line("/coffee", "buy the maker a coffee".into(), "coffee", Do::Act(Act::Open(COFFEE.into()))),
                 line("/quit", "close peeko".into(), "quit", Do::Act(Act::Quit)),
             ];
             let cmd = cmd.to_lowercase();
@@ -557,6 +560,7 @@ impl Ui {
                 line("do a sum", "type it, like 1250*12".into(), "calc", Do::Type("1250*12".into())),
                 line("change the look", "/settings".into(), "settings", Do::Go(Page::Settings)),
                 line("everything else", "type / to see it all".into(), "done", Do::Type("/".into())),
+                line("like peeko?", "/coffee buys me one".into(), "coffee", Do::Act(Act::Open(COFFEE.into()))),
             ];
         }
         if self.page == Page::Settings {
@@ -2416,7 +2420,9 @@ mod tests {
         u.show();
         say(&mut u, "/help");
         assert!(u.key(Key::Enter).is_empty());
-        assert_eq!(u.rows().len(), MOST);
+        // All the help shows at once. Only the coffee is further down.
+        assert_eq!(u.rows().iter().position(|r| r.name == "like peeko?"), Some(MOST));
+        assert_eq!(u.rows().len(), MOST + 1);
         assert!(u.rows().iter().all(|r| fit(&r.note, FONT, OPEN_W - 217.0) == r.note && fit(&r.name, FONT, 146.0) == r.name));
         assert!(u.key(Key::Enter).is_empty());
         u.key(Key::Down);
@@ -2435,6 +2441,32 @@ mod tests {
             assert_eq!(click(&mut u, Hit::Menu(i)), [Act::Focus]);
             assert_eq!(u.page, match n { "help" => Page::Help, "settings" => Page::Settings, "calendar" => Page::Clock, "music" => Page::Music, "pc status" => Page::Pc, _ => Page::Adding });
         }
+    }
+
+    #[test]
+    fn coffee_opens_the_page() {
+        let page = [Act::Unfocus(false), Act::Open("https://buymeacoffee.com/ivxnzzz".into())];
+        let mut u = ui();
+        u.show();
+        say(&mut u, "/coffee");
+        assert_eq!(u.rows().len(), 1);
+        assert_eq!(u.key(Key::Enter), page);
+        u.show();
+        say(&mut u, "/help");
+        u.key(Key::Enter);
+        (0..MOST).for_each(|_| drop(u.key(Key::Down)));
+        assert_eq!(u.key(Key::Enter), page);
+        // It does not get in the way of the others.
+        for (t, first) in [("/c", "/clock"), ("/co", "/code")] {
+            let mut u = ui();
+            u.show();
+            say(&mut u, t);
+            assert_eq!(u.rows()[0].name, first);
+        }
+        let mut u = ui();
+        u.show();
+        say(&mut u, "/");
+        assert!(u.rows().iter().all(|r| r.name != "/coffee"));
     }
 
     fn song() -> Music {

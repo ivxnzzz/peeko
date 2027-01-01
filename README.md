@@ -64,6 +64,7 @@ In the box, type an app's or a file's name, a sum like `1250*12+300`, or a comma
 | `/settings` | icons, size, color, clock, shortcut, start with pc and more |
 | `/help` | a short guide |
 | `/folder` | opens Peeko's own files |
+| `/coffee` | opens my Buy Me a Coffee page, if you like Peeko |
 | `/quit` | closes Peeko |
 
 - **Notes and copies:** Enter copies a note or pastes a copy. Del or a right-click removes it.
@@ -90,7 +91,7 @@ With more than one screen, Peeko goes to the one the mouse is on. `/settings` ca
 - Settings, pins, notes and what you use most: `%APPDATA%\Peeko` (`/folder` opens it). For a shortcut that is not in the list, edit `hotkey` in `peeko.txt` and restart Peeko.
 - Saved icons and the list of apps: `%LOCALAPPDATA%\Peeko`
 
-Peeko itself sends nothing over the internet. "search web" opens Google in your browser.
+Peeko itself sends nothing over the internet. "search web" opens Google in your browser, and `/coffee` opens my Buy Me a Coffee page there.
 
 To remove it: turn off **start with pc** in `/settings`, `/quit`, then delete the exe and those two folders.
 

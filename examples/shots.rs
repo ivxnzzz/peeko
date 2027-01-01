@@ -72,6 +72,8 @@ fn main() {
         ("open", 1.0, Box::new(|u| { u.show(); })),
         ("search", 1.0, Box::new(move |u| ty(u, "no"))),
         ("add", 1.0, Box::new(move |u| { ty(u, "/add"); u.key(Key::Enter); u.key(Key::Down); })),
+        ("coffee", 1.5, Box::new(move |u| ty(u, "/coffee"))),
+        ("help2", 1.0, Box::new(move |u| { ty(u, "/help"); u.key(Key::Enter); (0..12).for_each(|_| drop(u.key(Key::Down))); })),
         ("help", 1.0, Box::new(move |u| { ty(u, "/help"); u.key(Key::Enter); })),
         ("peekomenu", 1.0, Box::new(|u| { let w = u.size().0; u.mouse(w - 30.0, 20.0); u.right(w - 30.0, 20.0); })),
         ("commands", 1.0, Box::new(move |u| ty(u, "/"))),

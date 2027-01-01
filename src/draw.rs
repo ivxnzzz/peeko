@@ -432,6 +432,7 @@ pub fn drawing(name: &str) -> &'static str {
         "wifi" => "M3.5 9.5c5 -4.7 12 -4.7 17 0M6.7 13c3.2 -2.9 7.4 -2.9 10.6 0M10 16.4c1.2 -1 2.8 -1 4 0",
         "help" => "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0M9.5 10a2.5 2.5 0 0 1 5 0l-2.5 3.2M12 16.3v.4",
         "quit" => "M6 6l12 12M18 6L6 18",
+        "coffee" => "M5 9h11v7c0 2.5 -1.5 4 -4 4h-3c-2.5 0 -4 -1.5 -4 -4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2.5M12.5 3.5v2.5",
         "done" => "M5 12.5l4.5 4.5L19 7.5",
         _ => "M5 3.5h9.5L19 8v12.5H5zM14.5 3.5V8H19M8.5 13h7",
     }
@@ -442,7 +443,7 @@ mod tests {
     use super::*;
     #[test]
     fn drawings_are_readable() {
-        for n in ["swap", "theme", "sun", "clock", "calendar", "photos", "hide", "start", "lock", "calc", "settings", "pin", "web", "folder", "quit", "mail", "sheets", "editor", "git", "database", "games", "chat", "videos", "capture", "notes", "clip", "bluetooth", "help", "music", "cpu", "memory", "disk", "battery", "volume", "wifi", "done", ""] {
+        for n in ["coffee", "swap", "theme", "sun", "clock", "calendar", "photos", "hide", "start", "lock", "calc", "settings", "pin", "web", "folder", "quit", "mail", "sheets", "editor", "git", "database", "games", "chat", "videos", "capture", "notes", "clip", "bluetooth", "help", "music", "cpu", "memory", "disk", "battery", "volume", "wifi", "done", ""] {
             assert!(parse(drawing(n)).is_some(), "{n}");
         }
     }
