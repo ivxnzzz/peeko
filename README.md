@@ -10,11 +10,11 @@ A tiny dock for Windows 10 and 11 (64-bit). It sits at the bottom of your main s
 
 These pictures are drawn by Peeko's own code with stand-in icons. On your PC it shows the real Windows icons.
 
-**Early version (0.7).** The logic is tested, but it has had little use on real PCs so far.
+**Version 1.0.** The logic is tested, but it has had little use on real PCs so far. If something goes wrong, please [open an issue](https://github.com/ivxnzzz/peeko/issues).
 
 ## Start
 
-Use a ready-made `peeko.exe`, or build it yourself (below). Put it in a folder it can stay in, then open it. There is nothing to install.
+Download [`peeko.exe`](https://github.com/ivxnzzz/peeko/releases/latest/download/peeko.exe), or build it yourself (below). Put it in a folder it can stay in, then open it. There is nothing to install.
 Windows may warn about an unknown publisher, because the file is not signed. Choose **More info**, then **Run anyway**, or build it yourself (below).
 
 On the first start it pins File Explorer, your browser, VS Code, Terminal and Settings, if you have them.
@@ -25,6 +25,7 @@ On the first start it pins File Explorer, your browser, VS Code, Terminal and Se
 |---|---|
 | Stay on the little face for a moment, or click it | bring the dock up |
 | Click an icon | open the app, show its window, or minimize it |
+| Stay on the icon of an open app | see small live pictures of its windows. Click one to go there, or its x to close that window |
 | Right-click an icon | see its windows, open a new one, remove it from the dock, close |
 | Drag an icon | move it |
 | Drag the dock by its clock | put it anywhere along the bottom, top, left or right, corners too. It holds on a little in the middle |
@@ -78,7 +79,7 @@ Grey icons are closed, colored ones are open. A short line means one window, a l
 
 ## Update
 
-Close the old one with `/quit`, then put the new `peeko.exe` in its place. Your pins and settings stay.
+Close the old one with `/quit`, then put the new `peeko.exe` from [Releases](https://github.com/ivxnzzz/peeko/releases) in its place. Your pins and settings stay.
 
 ## Files
 

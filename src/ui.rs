@@ -82,6 +82,9 @@ enum Hit {
     Bar,
     Row(usize),
     Menu(usize),
+    /// The picture of a window, and its x
+    View(usize),
+    Shut(usize),
     Input,
     Face,
 }
@@ -158,6 +161,8 @@ struct Row {
 #[derive(Clone, PartialEq)]
 enum Menu {
     App(String),
+    /// Small pictures of the app's windows
+    Views(String),
     Peeko,
 }
 
@@ -196,6 +201,8 @@ struct Plan {
     shows: (f32, f32),
     hits: Vec<(Rect4, Hit)>,
     menu: Option<Rect4>,
+    /// The windows in the menu, when it shows pictures, and where each one is
+    views: Vec<(Win, Rect4)>,
     tip: Option<(Rect4, String)>,
 }
 
@@ -214,9 +221,13 @@ const BAR: (f32, f32) = (203.0, 120.0); // where the small bars in a list start,
 const CHIP: f32 = 28.0;
 const PLUS: f32 = 22.0; // the + after the icons
 const FACE: (f32, f32) = (128.0, 26.0);
+const VIEW: (f32, f32) = (184.0, 136.0); // a window in the previews: its name, and the picture below it
+const VIEW_TOP: f32 = 28.0; // how high the name is
 pub const REST_MS: f32 = 700.0;
 /// The mouse has to stay on the face this long, so passing over it does nothing.
 const DWELL_MS: f32 = 140.0;
+/// And this long on an icon before its windows show. Once they do, the next icon needs less, but enough to pass over it.
+const PEEK_MS: (f32, f32) = (400.0, 200.0);
 /// The commands you see first. The ones you use move up.
 const FIRST: [&str; 8] = ["/add", "/timer", "/note", "/clip", "/music", "/pc", "/settings", "/help"];
 
@@ -270,6 +281,8 @@ pub struct Ui {
     found: Vec<usize>,
     all: bool, // every command shows
     dwell: f32,
+    /// How long the mouse has been on `hot`. Endless after a click, so nothing opens until it moves on.
+    rest: f32,
     open: bool,
     page: Page,
     day: Day,
@@ -326,6 +339,7 @@ impl Ui {
             room: 2000.0,
             all: false,
             dwell: 0.0,
+            rest: 0.0,
             files: Default::default(),
             found: vec![],
             scale: 1.0,
@@ -843,7 +857,7 @@ impl Ui {
 
     fn menu_items(&self) -> Vec<(String, Act, bool)> {
         match &self.menu {
-            None => vec![],
+            None | Some(Menu::Views(_)) => vec![],
             Some(Menu::Peeko) => ["calendar", "music", "pc status", "add apps", "settings", "help"].map(|n| (n.into(), Act::Focus, false)).into_iter().chain([("quit peeko".into(), Act::Quit, false)]).collect(),
             Some(Menu::App(id)) => {
                 let w = self.windows_of(id);
@@ -916,6 +930,34 @@ impl Ui {
         }
     }
 
+    /// How many previews there are, how many next to each other, and how large that is. As many as the screen has room for.
+    fn views_size(&self) -> Option<(usize, usize, (f32, f32))> {
+        let Some(Menu::Views(id)) = &self.menu else { return None };
+        let side = self.side();
+        let dock = self.cfg.icon() + 26.0 + GAP;
+        let fits = |room: f32, one: f32| (((room - 2.0 * EDGE - 8.0) / one) as usize).max(1);
+        let across = fits(self.area.0 - if side { dock } else { 0.0 }, VIEW.0).min(6);
+        let down = fits(self.area.1 - if side { 0.0 } else { dock }, VIEW.1);
+        let n = self.windows_of(id).len().min(across * down);
+        if n == 0 {
+            return None;
+        }
+        let cols = if side { n.div_ceil(down) } else { n.min(across) };
+        Some((n, cols, (cols as f32 * VIEW.0 + 8.0, n.div_ceil(cols) as f32 * VIEW.1 + 8.0)))
+    }
+
+    fn view_picture(card: Rect4) -> Rect4 {
+        Rect4::new(card.x + 6.0, card.y + VIEW_TOP, card.w - 12.0, card.h - VIEW_TOP - 6.0)
+    }
+
+    /// The windows whose picture shows now, and where, in design pixels. `win.rs` lets Windows draw them.
+    pub fn views(&self) -> Vec<(isize, Rect4)> {
+        if !matches!(self.menu, Some(Menu::Views(_))) || self.down > 0.0 {
+            return vec![];
+        }
+        self.plan().views.into_iter().map(|(w, r)| (w.hwnd, Self::view_picture(r))).collect()
+    }
+
     fn plan(&self) -> Plan {
         let edge = self.cfg.edge;
         let side = self.side();
@@ -941,7 +983,7 @@ impl Ui {
             let r = Rect4::default();
             let hits = vec![(Rect4::new(0.0, 0.0, w, h), Hit::Face)];
             let along = (start + shut / 2.0 - FACE.0 / 2.0).min(long - FACE.0).max(0.0).round();
-            return Plan { w, h, along, sheets: vec![], bar: r, line: r, px: 0.0, pw: 0.0, list_y: 0.0, input_y: 0.0, shows: (0.0, 0.0), hits, menu: None, tip: None };
+            return Plan { w, h, along, sheets: vec![], bar: r, line: r, px: 0.0, pw: 0.0, list_y: 0.0, input_y: 0.0, shows: (0.0, 0.0), hits, menu: None, views: vec![], tip: None };
         }
 
 
@@ -951,13 +993,17 @@ impl Ui {
         let full = list_h + INPUT + 2.0;
         let grown = if self.open { (full * ease(self.grow)).round() } else { 0.0 };
         let items = self.menu_items();
-        let menu_h = if items.is_empty() { 0.0 } else { items.len() as f32 * 30.0 + 14.0 };
+        let views = self.views_size();
+        let (menu_w, menu_h) = match views {
+            Some(v) => v.2,
+            None if items.is_empty() => (210.0, 0.0),
+            None => (210.0, items.len() as f32 * 30.0 + 14.0),
+        };
         let tip = self.tip();
         let hide = 1.0 - ease(1.0 - self.down);
 
         let (w, h, along, bar, sheets, px, pw, list_y, input_y, shows, over);
         if side {
-            let menu_w = 210.0;
             let tip_w = tip.as_ref().map_or(0.0, |t| (text_width(t, FONT) + 18.0).ceil().min(320.0));
             let next = if self.open { OPEN_W } else if menu_h > 0.0 { menu_w } else { tip_w };
             let gap = if next > 0.0 { GAP } else { 0.0 };
@@ -978,24 +1024,26 @@ impl Ui {
             over = (px, next);
             sheets = if self.open && grown > 2.0 { vec![bar, Rect4::new(px, from, pw, grown)] } else { vec![bar] };
         } else {
-            w = if self.open { shut.max(OPEN_W) } else { shut };
+            w = if self.open { shut.max(OPEN_W) } else if views.is_some() { shut.max(menu_w) } else { shut };
             along = (start + ((shut - w) / 2.0).round()).min((long - EDGE - w).round()).max(if w > shut { EDGE } else { 0.0 });
             let next = if menu_h > 0.0 { menu_h + GAP } else if tip.is_some() { 26.0 + GAP } else { 0.0 };
             h = next + thick + grown + EDGE;
             let slide = ((thick + grown + EDGE) * hide).round();
             (px, pw) = (0.0, w);
+            // The box makes the dock wider, previews only need the room above it.
+            let (fx, fw) = if views.is_some() { (start - along, shut) } else { (0.0, w) };
             let frame;
             if edge == Edge::Top {
-                frame = Rect4::new(0.0, EDGE - slide, w, thick + grown);
-                bar = Rect4::new(0.0, frame.y, w, thick);
+                frame = Rect4::new(fx, EDGE - slide, fw, thick + grown);
+                bar = Rect4::new(fx, frame.y, fw, thick);
                 // The typing row stays next to the dock, and the list is below it.
                 input_y = frame.y + thick;
                 list_y = input_y + INPUT + 1.0;
                 shows = (input_y, frame.y + frame.h - 1.0);
                 over = (EDGE + frame.h + GAP, 0.0);
             } else {
-                frame = Rect4::new(0.0, next + slide, w, thick + grown);
-                bar = Rect4::new(0.0, frame.y + grown, w, thick);
+                frame = Rect4::new(fx, next + slide, fw, thick + grown);
+                bar = Rect4::new(fx, frame.y + grown, fw, thick);
                 list_y = frame.y + 1.0;
                 input_y = list_y + list_h;
                 shows = (list_y, bar.y);
@@ -1033,7 +1081,7 @@ impl Ui {
                 let y = if size.1 > 26.0 { r.y } else { (r.y + (r.h - size.1) / 2.0).round() };
                 Rect4::new(if edge == Edge::Left { over.0 } else { over.1 - size.0 }, y.min(h - size.1).max(0.0), size.0, size.1)
             } else {
-                let x = if size.1 > 26.0 { r.x } else { (r.x + (r.w - size.0) / 2.0).round() };
+                let x = if size.1 > 26.0 && views.is_none() { r.x } else { (r.x + (r.w - size.0) / 2.0).round() };
                 Rect4::new(x.min(w - size.0).max(0.0), over.0, size.0, size.1)
             }
         };
@@ -1042,13 +1090,23 @@ impl Ui {
             let tw = (text_width(&t, FONT) + 18.0).ceil();
             (beside(self.hot, (tw, 26.0)), t)
         });
-        let menu = (!items.is_empty()).then(|| {
+        let menu = (menu_h > 0.0).then(|| {
             let hit = match &self.menu {
-                Some(Menu::App(id)) => self.pins.iter().position(|p| p == id).map(Hit::Pin),
+                Some(Menu::App(id) | Menu::Views(id)) => self.pins.iter().position(|p| p == id).map(Hit::Pin),
                 _ => Some(Hit::Clock),
             };
-            beside(hit, (if side { 210.0 } else { 210.0f32.min(w) }, menu_h))
+            beside(hit, (if side { menu_w } else { menu_w.min(w) }, menu_h))
         });
+        let mut cards = vec![];
+        if let (Some(m), Some((n, cols, _)), Some(Menu::Views(id))) = (menu, views, &self.menu) {
+            for (i, win) in self.windows_of(id).into_iter().take(n).enumerate() {
+                let r = Rect4::new(m.x + 4.0 + VIEW.0 * (i % cols) as f32, m.y + 4.0 + VIEW.1 * (i / cols) as f32, VIEW.0, VIEW.1);
+                hits.push((Rect4::new(r.x, r.y + VIEW_TOP, r.w, r.h - VIEW_TOP), Hit::View(i)));
+                hits.push((Rect4::new(r.x, r.y, r.w - VIEW_TOP, VIEW_TOP), Hit::View(i)));
+                hits.push((Rect4::new(r.x + r.w - VIEW_TOP, r.y, VIEW_TOP, VIEW_TOP), Hit::Shut(i)));
+                cards.push((win.clone(), r));
+            }
+        }
         if let Some(m) = menu {
             for i in 0..items.len() {
                 hits.push((Rect4::new(m.x, m.y + 7.0 + 30.0 * i as f32, m.w, 30.0), Hit::Menu(i)));
@@ -1088,7 +1146,7 @@ impl Ui {
             inside.push((Rect4::new(0.0, input_y, pw, INPUT), Hit::Input));
             hits.extend(inside.into_iter().map(|(r, h)| (Rect4::new(r.x + px, r.y, r.w, r.h), h)));
         }
-        Plan { w, h, along, sheets, bar, line, px, pw, list_y, input_y, shows, hits, menu, tip }
+        Plan { w, h, along, sheets, bar, line, px, pw, list_y, input_y, shows, hits, menu, views: cards, tip }
     }
 
     fn timer_buttons(&self, top: f32) -> Vec<(Rect4, &'static str, Hit)> {
@@ -1136,8 +1194,8 @@ impl Ui {
             // The mouse does not fall through between the dock and the edge.
             let b = p.bar;
             let r = match edge {
-                Edge::Bottom => Rect4::new(0.0, p.h - EDGE, p.w, EDGE),
-                Edge::Top => Rect4::new(0.0, 0.0, p.w, EDGE),
+                Edge::Bottom => Rect4::new(b.x, p.h - EDGE, b.w, EDGE),
+                Edge::Top => Rect4::new(b.x, 0.0, b.w, EDGE),
                 Edge::Left => Rect4::new(0.0, b.y, EDGE, b.h),
                 Edge::Right => Rect4::new(p.w - EDGE, b.y, EDGE, b.h),
             };
@@ -1178,6 +1236,7 @@ impl Ui {
                 }
                 c.text(&fit(name, FONT, m.w - 24.0), m.x + 12.0, y + 15.0, FONT, if *window { k.ink } else { k.dim });
             }
+            self.draw_views(&mut c, &p, &k);
             c.outline(m, 8.0, k.line, 1.0);
         } else if let Some((r, name)) = &p.tip {
             c.fill(*r, 6.0, k.paper, 1.0);
@@ -1185,6 +1244,24 @@ impl Ui {
             c.text(name, r.x + 9.0, r.y + 13.0, FONT, k.ink);
         }
         Some(c)
+    }
+
+    /// The pictures themselves come from Windows and lie on top. Until then, and when there is none, the icon shows.
+    fn draw_views(&self, c: &mut Canvas, p: &Plan, k: &Look) {
+        let Some(Menu::Views(id)) = &self.menu else { return };
+        let icon = self.cfg.icon();
+        for (i, (win, r)) in p.views.iter().enumerate() {
+            let shut = self.hot == Some(Hit::Shut(i));
+            if shut || self.hot == Some(Hit::View(i)) {
+                c.fill(*r, 6.0, k.hover, 1.0);
+            }
+            let mid = r.y + VIEW_TOP / 2.0;
+            c.text(&fit(&win.title, FONT, r.w - 8.0 - VIEW_TOP), r.x + 8.0, mid, FONT, if win.hwnd == self.front { k.accent } else { k.ink });
+            c.sign("M6 6l12 12M18 6L6 18", r.x + r.w - 21.0, mid - 7.0, 14.0, if shut { k.accent } else { k.dim });
+            let pic = Self::view_picture(*r);
+            c.fill(pic, 4.0, k.line, 0.3);
+            self.app_icon(c, id, pic.x + (pic.w - icon) / 2.0, pic.y + (pic.h - icon) / 2.0, icon, 1.0, k);
+        }
     }
 
     /// It looks over the line, whichever edge that is on.
@@ -1232,7 +1309,7 @@ impl Ui {
         for (i, id) in self.pins.iter().enumerate() {
             let Some(r) = at(Hit::Pin(i)) else { continue };
             let n = self.windows_of(id).len();
-            let menu = matches!(&self.menu, Some(Menu::App(m)) if m == id);
+            let menu = matches!(&self.menu, Some(Menu::App(m) | Menu::Views(m)) if m == id);
             if self.hot == Some(Hit::Pin(i)) || menu {
                 c.fill(r, 6.0, k.hover, 1.0);
             }
@@ -1520,6 +1597,16 @@ impl Ui {
         } else {
             self.away += ms;
         }
+        // The last window of the previews is closed.
+        if matches!(&self.menu, Some(Menu::Views(id)) if self.windows_of(id).is_empty()) {
+            self.menu = None;
+        }
+        if let Some(to) = self.peek() {
+            self.rest += ms;
+            if self.rest >= if self.menu.is_some() { PEEK_MS.1 } else { PEEK_MS.0 } {
+                self.menu = to;
+            }
+        }
         // The dock never has the keyboard then, so a menu left alone closes by itself.
         if self.menu.is_some() && self.away >= REST_MS {
             self.menu = None;
@@ -1542,10 +1629,24 @@ impl Ui {
         more
     }
 
+    /// What the previews turn into when the mouse stays where it is: those of another app, or none. Nothing when they stay as they are.
+    fn peek(&self) -> Option<Option<Menu>> {
+        let busy = self.open || self.ghost || self.drag.is_some() || self.down > 0.0 || matches!(self.menu, Some(Menu::App(_) | Menu::Peeko));
+        if !self.inside || busy || self.rest.is_infinite() {
+            return None;
+        }
+        let to = match self.hot? {
+            Hit::Pin(i) => self.pins.get(i).filter(|id| !self.windows_of(id).is_empty()).map(|id| Menu::Views(id.clone())),
+            Hit::View(_) | Hit::Shut(_) => return None,
+            _ => None,
+        };
+        (to != self.menu).then_some(to)
+    }
+
     /// Whether time still matters: something moves, or the dock is about to hide.
     pub fn waiting(&self) -> bool {
         let busy = self.inside || self.open || self.ghost || self.up.is_some() || self.menu.is_some() || !self.cfg.hide || self.pins.is_empty();
-        !busy && self.down < 1.0 || self.menu.is_some() && !self.inside || self.is_hidden() && self.inside
+        !busy && self.down < 1.0 || self.menu.is_some() && !self.inside || self.is_hidden() && self.inside || self.peek().is_some()
     }
 
     // ---- input ----
@@ -1554,7 +1655,7 @@ impl Ui {
         let p = self.plan();
         if let Some(m) = p.menu {
             if m.has(x, y) {
-                return p.hits.iter().find(|h| matches!(h.1, Hit::Menu(_)) && h.0.has(x, y)).map(|h| h.1);
+                return p.hits.iter().find(|h| matches!(h.1, Hit::Menu(_) | Hit::View(_) | Hit::Shut(_)) && h.0.has(x, y)).map(|h| h.1);
             }
         }
         p.hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1)
@@ -1569,7 +1670,7 @@ impl Ui {
     /// Takes hold of the dock itself, to put it somewhere else. False where that is not possible.
     pub fn grab(&mut self, x: f32, y: f32) -> bool {
         let p = self.plan();
-        if self.open || self.menu.is_some() || self.is_hidden() || !p.bar.has(x, y) {
+        if self.open || matches!(self.menu, Some(Menu::App(_) | Menu::Peeko)) || self.is_hidden() || !p.bar.has(x, y) {
             return false;
         }
         let hit = match self.hit(x, y) {
@@ -1578,6 +1679,7 @@ impl Ui {
             _ => return false,
         };
         self.grip = (hit, self.along(x, y) - self.grip_at(hit), self.side());
+        self.menu = None;
         true
     }
 
@@ -1648,11 +1750,15 @@ impl Ui {
                 self.at = i;
             }
         }
+        if before != self.hot {
+            self.rest = 0.0;
+        }
         before != self.hot
     }
 
     pub fn leave(&mut self) {
         self.inside = false;
+        self.rest = 0.0;
         self.hot = None;
         self.drag = None;
         self.away = self.away.max(0.0);
@@ -1671,8 +1777,11 @@ impl Ui {
         if let Some((_, _, true)) = self.drag.take() {
             return vec![Act::Save];
         }
+        self.rest = f32::INFINITY;
         let hit = self.hit(x, y);
-        if !matches!(hit, Some(Hit::Menu(_))) && self.menu.take().is_some() && !matches!(hit, Some(Hit::Pin(_))) {
+        let menu = if matches!(hit, Some(Hit::Menu(_) | Hit::View(_) | Hit::Shut(_))) { None } else { self.menu.take() };
+        // Previews came by themselves, so they are not in the way of a click.
+        if matches!(menu, Some(Menu::App(_) | Menu::Peeko)) && !matches!(hit, Some(Hit::Pin(_))) {
             return vec![];
         }
         match hit {
@@ -1734,6 +1843,16 @@ impl Ui {
                 self.at = i;
                 self.run()
             }
+            Some(h @ (Hit::View(i) | Hit::Shut(i))) => {
+                let Some(w) = self.plan().views.get(i).map(|v| v.0.hwnd) else { return vec![] };
+                // The others stay, to close several in a row.
+                if h == Hit::Shut(i) {
+                    return vec![Act::Close(vec![w])];
+                }
+                self.menu = None;
+                self.hot = None;
+                vec![Act::Front(w)]
+            }
             Some(Hit::Menu(i)) => {
                 let Some((name, act, _)) = self.menu_items().into_iter().nth(i) else { return vec![] };
                 let menu = self.menu.take();
@@ -1762,6 +1881,7 @@ impl Ui {
 
     pub fn right(&mut self, x: f32, y: f32) -> Vec<Act> {
         self.drag = None;
+        self.rest = f32::INFINITY;
         match self.hit(x, y) {
             Some(Hit::Pin(i)) => {
                 let m = Menu::App(self.pins[i].clone());
@@ -1878,7 +1998,7 @@ impl Ui {
         self.shut(false)
     }
 
-    /// Starts the app, or shows its window. A second click puts it away, or goes on to its next window.
+    /// Starts the app, or shows its window. When that is in front already it is put away, or its next window comes.
     fn switch_to(&self, id: &str) -> Vec<Act> {
         let w = self.windows_of(id);
         match (w.len(), w.iter().any(|w| w.hwnd == self.front)) {
@@ -2187,6 +2307,14 @@ mod tests {
         u.press(x, y);
         u.release(x, y)
     }
+    /// The mouse comes from elsewhere and stays on this.
+    fn stay(u: &mut Ui, h: Hit, ms: f32) {
+        let (x, y) = spot(u, h);
+        u.mouse(x, y);
+        let (x, y) = spot(u, h); // a tip may have moved it
+        u.mouse(x, y);
+        u.tick(ms);
+    }
     fn say(u: &mut Ui, t: &str) {
         t.chars().for_each(|c| u.char(c));
     }
@@ -2432,6 +2560,23 @@ mod tests {
             check(&u, "menu");
             assert_eq!(place(&u), rest);
             assert_eq!(click(&mut u, Hit::Menu(1)), [Act::Front(8)]);
+            // Previews, from one to more than fit
+            let dock = |u: &Ui| {
+                let p = u.plan();
+                (p.along + if u.side() { p.bar.y } else { p.bar.x }, p.bar.w, p.bar.h)
+            };
+            let old = (u.wins.clone(), dock(&u));
+            for n in [1, 2, 5, 9, 60] {
+                u.wins = (0..n).map(|i| win(i, "C:\\b.exe")).collect();
+                stay(&mut u, Hit::Pin(1), 500.0);
+                check(&u, &format!("{n} previews"));
+                assert_eq!((place(&u), dock(&u)), (rest, old.1), "{n} previews");
+                let p = u.plan();
+                assert!(p.w <= 1280.0 && p.h <= 680.0, "{e:?} {n} {} {}", p.w, p.h);
+                assert!(u.views().len() == n as usize || n > 9);
+                assert_eq!(click(&mut u, Hit::View(0)), [Act::Front(0)]);
+            }
+            u.wins = old.0;
             for page in [Page::Windows, Page::Clock, Page::Music, Page::Pc, Page::Settings, Page::Help] {
                 u.show_page(page);
                 for _ in 0..12 {
@@ -2773,6 +2918,67 @@ mod tests {
         assert_eq!(click(&mut u, Hit::Pin(1)), [Act::Minimize(7)]);
         u.wins = vec![win(7, "C:\\b.exe"), win(8, "C:\\b.exe"), win(9, "C:\\b.exe")];
         assert_eq!(click(&mut u, Hit::Pin(1)), [Act::Front(9)]);
+    }
+
+    #[test]
+    fn previews() {
+        let mut u = ui();
+        u.wins = vec![win(7, "C:\\b.exe"), win(8, "C:\\b.exe"), win(5, "C:\\c.exe")];
+        // Passing over an icon shows only its name.
+        stay(&mut u, Hit::Pin(1), 300.0);
+        assert!(u.views().is_empty() && u.waiting() && u.tip().is_some());
+        u.tick(150.0);
+        assert_eq!(u.views().iter().map(|v| v.0).collect::<Vec<_>>(), [7, 8]);
+        assert!(!u.waiting());
+        assert_eq!(click(&mut u, Hit::View(1)), [Act::Front(8)]);
+        assert!(u.views().is_empty());
+        // Another icon shows its own, but not when the mouse only crosses it on the way to a picture.
+        stay(&mut u, Hit::Pin(1), 500.0);
+        stay(&mut u, Hit::Pin(2), 100.0);
+        stay(&mut u, Hit::View(0), 900.0);
+        assert_eq!(u.views().len(), 2);
+        stay(&mut u, Hit::Pin(2), 250.0);
+        assert_eq!(u.views()[0].0, 5);
+        // An app that is not open has none.
+        stay(&mut u, Hit::Pin(0), 250.0);
+        assert!(u.views().is_empty() && u.menu.is_none());
+        // The x closes one, and the rest stays until the last is gone.
+        stay(&mut u, Hit::Pin(1), 500.0);
+        assert_eq!(click(&mut u, Hit::Shut(0)), [Act::Close(vec![7])]);
+        u.wins.remove(0);
+        u.tick(15.0);
+        assert_eq!(u.views().len(), 1);
+        u.wins.remove(0);
+        assert!(u.views().is_empty());
+        u.draw().unwrap();
+        u.tick(15.0);
+        assert!(u.menu.is_none());
+        // Left alone they go away.
+        stay(&mut u, Hit::Pin(2), 500.0);
+        assert!(!u.views().is_empty());
+        u.leave();
+        u.tick(800.0);
+        assert!(u.views().is_empty());
+        // A click works at once, and they do not come back until the mouse was somewhere else.
+        stay(&mut u, Hit::Pin(2), 500.0);
+        assert_eq!(click(&mut u, Hit::Pin(2)), [Act::Front(5)]);
+        u.tick(5000.0);
+        assert!(u.views().is_empty() && !u.waiting());
+        u.leave();
+        stay(&mut u, Hit::Pin(2), 500.0);
+        assert!(!u.views().is_empty());
+        // The rest of the dock works while they show: a click, a right click, and taking hold of it.
+        assert_eq!(click(&mut u, Hit::Prompt), [Act::Focus]);
+        u.lost();
+        stay(&mut u, Hit::Pin(2), 500.0);
+        let (x, y) = spot(&u, Hit::Clock);
+        assert!(u.grab(x, y) && u.menu.is_none());
+        u.leave();
+        stay(&mut u, Hit::Pin(2), 500.0);
+        let (x, y) = spot(&u, Hit::Pin(2));
+        u.right(x, y);
+        u.tick(5000.0);
+        assert!(matches!(u.menu, Some(Menu::App(_))));
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::side::{self, Ask, News, Watch};
 use peeko::{
     apps::{self, App, Win},
     config::{self, Config, Edge, HOTKEYS},
-    draw::Pic,
+    draw::{Pic, Rect4},
     files,
     live::Clip,
     ui::{Act, Key, Now, Ui},
@@ -102,6 +102,7 @@ struct Peeko {
     notes: Vec<String>, // as they are saved
     used: Vec<(String, f32)>,
     drop: Option<IDropTarget>,
+    views: Vec<(isize, isize)>, // windows with a live picture, and what Windows calls that picture
     held: Option<(POINT, bool)>, // where the dock was taken hold of, and whether it moved since
 }
 
@@ -429,6 +430,7 @@ fn run() -> Result<()> {
             notes,
             used,
             drop: None,
+            views: vec![],
             held: None,
         };
         p.first_pins();
@@ -619,8 +621,8 @@ impl Peeko {
         let u = &mut self.ui;
         u.secs = secs();
         let new = u.wins != wins || u.now != now || u.front != front;
-        // While the list is open its order stays, so a row never moves away under the mouse.
-        if u.is_open() {
+        // While the list or the previews are open their order stays, so nothing moves away under the mouse.
+        if u.is_open() || !u.views().is_empty() {
             let place = |h: isize| u.wins.iter().position(|w| w.hwnd == h).unwrap_or(usize::MAX);
             wins.sort_by_key(|w| place(w.hwnd));
         }
@@ -782,6 +784,14 @@ impl Peeko {
         }
         self.want_icons();
         let Some(c) = self.ui.draw() else { return };
+        let views = self.ui.views();
+        self.views.retain(|v| {
+            let stays = views.iter().any(|n| n.0 == v.0);
+            if !stays {
+                let _ = unsafe { DwmUnregisterThumbnail(v.1) };
+            }
+            stays
+        });
         let (w, h) = (c.pm.width() as i32, c.pm.height() as i32);
         unsafe {
             let dc = CreateCompatibleDC(None);
@@ -809,6 +819,40 @@ impl Peeko {
             SelectObject(dc, old);
             let _ = DeleteObject(bmp.into());
             let _ = DeleteDC(dc);
+        }
+        for (h, r) in views {
+            self.show_view(h, r);
+        }
+    }
+
+    /// Windows draws the live picture of this window over ours, as large as fits in there.
+    fn show_view(&mut self, h: isize, r: Rect4) {
+        unsafe {
+            let id = match self.views.iter().find(|v| v.0 == h) {
+                Some(v) => v.1,
+                None => {
+                    let Ok(id) = DwmRegisterThumbnail(self.hwnd, HWND(h as *mut c_void)) else { return };
+                    self.views.push((h, id));
+                    id
+                }
+            };
+            let Ok(s) = DwmQueryThumbnailSourceSize(id) else { return };
+            if s.cx <= 0 || s.cy <= 0 {
+                return;
+            }
+            let k = self.ui.scale;
+            let (x, y, w, h) = (r.x * k, r.y * k, r.w * k, r.h * k);
+            let fit = (w / s.cx as f32).min(h / s.cy as f32).min(1.0);
+            let (pw, ph) = (s.cx as f32 * fit, s.cy as f32 * fit);
+            let (left, top) = ((x + (w - pw) / 2.0).round() as i32, (y + (h - ph) / 2.0).round() as i32);
+            let p = DWM_THUMBNAIL_PROPERTIES {
+                dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY,
+                rcDestination: RECT { left, top, right: left + pw.round() as i32, bottom: top + ph.round() as i32 },
+                opacity: 255,
+                fVisible: true.into(),
+                ..Default::default()
+            };
+            let _ = DwmUpdateThumbnailProperties(id, &p);
         }
     }
 

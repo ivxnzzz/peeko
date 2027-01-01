@@ -66,6 +66,7 @@ fn main() {
         ("rest150", 1.5, Box::new(|u| u.cfg.hide = false)),
         ("hover", 1.0, Box::new(|u| { u.mouse(70.0, 20.0); })),
         ("menu", 1.0, Box::new(|u| { u.mouse(200.0, 2.0); u.right(20.0, 20.0); })),
+        ("views", 1.0, Box::new(|u| { u.mouse(20.0, 20.0); u.tick(1000.0); u.mouse(204.0, 40.0); })),
         ("hidden", 1.0, Box::new(|_| {})),
         ("hidden200", 2.0, Box::new(|_| {})),
         ("open", 1.0, Box::new(|u| { u.show(); })),
