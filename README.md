@@ -12,6 +12,8 @@ These pictures are drawn by Peeko's own code with stand-in icons. On your PC it 
 
 **Version 1.0.** The logic is tested, but it has had little use on real PCs so far. If something goes wrong, please [open an issue](https://github.com/ivxnzzz/peeko/issues).
 
+Peeko is free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/ivxnzzz) ☕
+
 ## Start
 
 Download [`peeko.exe`](https://github.com/ivxnzzz/peeko/releases/latest/download/peeko.exe), or build it yourself (below). Put it in a folder it can stay in, then open it. There is nothing to install.
