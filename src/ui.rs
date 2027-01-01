@@ -506,11 +506,12 @@ impl Ui {
             return v;
         }
         if !q.is_empty() {
-            if let Some(v) = calc::sum(q) {
+            // A date like 2027-01-15 is a sum too, so what has that name still shows below the answer.
+            let sum = calc::sum(q).map(|v| {
                 let s = calc::show(v);
-                return vec![line(&format!("= {s}"), "enter to copy".into(), "calc", Do::Copy(s))];
-            }
-            let mut out: Vec<Row> = apps::find(&self.apps, q, if self.found.is_empty() { 7 } else { 5 }, |i| self.weight(i))
+                line(&format!("= {s}"), "enter to copy".into(), "calc", Do::Copy(s))
+            });
+            let apps = apps::find(&self.apps, q, if self.found.is_empty() { 7 } else { 5 }, |i| self.weight(i))
                 .into_iter()
                 .map(|a| {
                     let n = self.windows_of(&a.id).len();
@@ -520,8 +521,8 @@ impl Ui {
                         _ => "open",
                     };
                     Row { name: a.name.to_lowercase(), note: note.into(), art: Art::App(a.id.clone()), act: Do::App(a.id.clone()), meter: None }
-                })
-                .collect();
+                });
+            let mut out: Vec<Row> = sum.into_iter().chain(apps).collect();
             for f in self.found.iter().filter_map(|i| self.files.get(*i)) {
                 out.push(line(f.name(), f.folder().into(), "", Do::Act(Act::Open(f.path.clone()))));
             }
@@ -2622,6 +2623,18 @@ mod tests {
         assert_eq!(u.key(Key::Enter), [Act::Unfocus(false), Act::Open("C:\\u\\Docs\\My Notes.md".into())]);
         u.show();
         assert!(u.found.is_empty());
+    }
+
+    #[test]
+    fn a_date_finds_files_too() {
+        let mut u = ui();
+        u.show();
+        u.set_files(Arc::new(vec![File::new("C:\\u\\Docs\\2027-01-15 report.pdf".into()), File::new("C:\\u\\Docs\\x.md".into())]));
+        say(&mut u, "2027-01-15");
+        let names: Vec<_> = u.rows().into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["= 2,011", "2027-01-15 report.pdf", "search web"]);
+        u.key(Key::Down);
+        assert_eq!(u.key(Key::Enter), [Act::Unfocus(false), Act::Open("C:\\u\\Docs\\2027-01-15 report.pdf".into())]);
     }
 
     #[test]
