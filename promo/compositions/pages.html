@@ -1,0 +1,138 @@
+<template>
+  <style>
+    @font-face { font-family: "Peeko Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "JetBrains Mono"; }
+    svg text { font-family: "Peeko Mono"; }
+    .abs { position: absolute; left: 0; top: 0; }
+    .line { display: block; overflow: hidden; white-space: pre; line-height: 1.24; }
+    .line > span { display: inline-block; }
+    .pg-pane { position: absolute; inset: 0; overflow: hidden; }
+    #pg-music { background: #f2a6c4; }
+    #pg-days { background: #8fd6a8; }
+    #pg-pc { background: #9db8ff; }
+    #pg-night { inset: 0; background: #2c50bf; }
+    .pg-head { position: absolute; color: #1a1b1e; font-weight: 800; letter-spacing: -0.03em; font-size: 170px; }
+    .pg-head .line { line-height: 1.16; }
+    #pg-music-head { left: 124px; top: 74px; }
+    #pg-days-head { left: 1392px; top: 90px; }
+    #pg-pc-head { left: 96px; top: 90px; }
+    #pg-music-box { left: 132px; top: 340px; }
+    #pg-days-box { left: 84px; top: 60px; }
+    #pg-pc-box { left: 600px; top: 41px; }
+  </style>
+  <div id="root" data-composition-id="pages" data-width="1920" data-height="1080">
+    <div id="pg-music" class="pg-pane clip" data-start="0" data-duration="1.5" data-track-index="0">
+      <div id="pg-music-head" class="pg-head"><span class="line"><span>your music</span></span></div>
+      <div id="pg-music-box" class="abs" data-layout-allow-overflow></div>
+      <div id="pg-music-cur" class="abs"></div>
+    </div>
+    <div id="pg-days" class="pg-pane clip" data-start="1.5" data-duration="1.5" data-track-index="0">
+      <div id="pg-days-head" class="pg-head"><span class="line"><span>your</span></span><span class="line"><span>days</span></span></div>
+      <div id="pg-days-box" class="abs" data-layout-allow-overflow></div>
+      <div id="pg-days-cur" class="abs"></div>
+    </div>
+    <div id="pg-pc" class="pg-pane clip" data-start="3" data-duration="1.5" data-track-index="0">
+      <div id="pg-night" class="abs"></div>
+      <div id="pg-pc-head" class="pg-head"><span class="line"><span>your</span></span><span class="line"><span>pc</span></span></div>
+      <div id="pg-pc-box" class="abs" data-layout-allow-overflow></div>
+      <div id="pg-pc-cur" class="abs"></div>
+    </div>
+  </div>
+  <script>
+    {
+      const P = window.Peeko, K = P.K, W = 460, $ = (i) => document.getElementById(i);
+      const frame = (p, h, body, side) => {
+        const y = -46 - h;
+        return P.fill(0, y, W, 50 - y, 8, K.paper) + body(-45 - h) + P.input(W, side) + P.text("app, file, sum or /help", 31, P.INPUT_MID, 13, K.dim) + P.ruleV(28, P.INPUT_MID - 9, 18, K.accent) + P.dock(p, W) + P.outline(0, y, W, 50 - y, 8, K.line);
+      };
+      const box = (p, h, s, body, side) => P.svg(W, h + 96, s, frame(p, h, body, side), -46 - h);
+
+      // ---- the player ----
+      const mmss = (n) => Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
+      const LEN = 222, SX = 155, SW = W - 17 - SX;
+      $("pg-music-box").innerHTML = box("pgm", 156, 3.6, (t) =>
+        `<defs><clipPath id="pgm-clip"><rect x="17" y="${t + 18}" width="120" height="120" rx="6"/></clipPath></defs><g clip-path="url(#pgm-clip)">` +
+        P.fill(17, t + 18, 120, 120, 0, "#F0C27A") + `<circle cx="77" cy="${t + 82}" r="27" fill="#E8603C"/>` + P.fill(17, t + 88, 120, 50, 0, "#2C50BF") +
+        [0, 1, 2].map((i) => P.fill(77 - 24 + i * 7, t + 95 + i * 12, 48 - i * 14, 4, 2, "#E8603C")).join("") + "</g>" +
+        P.text("Slow Harbor", SX, t + 29, 16, K.ink) + P.text("Low Tide Radio", SX, t + 51, 13, K.dim) +
+        P.fill(SX, t + 76, SW, 4, 2, K.line) + P.fill(SX, t + 76, (84 / LEN) * SW, 4, 2, K.accent, 'id="pgm-bar"') +
+        `<circle id="pgm-knob" cx="${SX + (84 / LEN) * SW}" cy="${t + 78}" r="5" fill="${K.accent}"/>` +
+        P.text(mmss(84), SX, t + 95, 12, K.dim, 'id="pgm-pos"') + P.text(mmss(LEN), SX + SW - P.tw(mmss(LEN), 12), t + 95, 12, K.dim) +
+        P.shape("M14 2.5v11l-8.5 -5.5zM2.5 2.5h2v11h-2z", SX + 1, t + 112, K.ink) + P.shape("M3 2.5h3.5v11h-3.5zM9.5 2.5h3.5v11h-3.5z", SX + 39, t + 112, K.accent) + P.shape("M2 2.5v11l8.5 -5.5zM11.5 2.5h2v11h-2z", SX + 77, t + 112, K.ink) +
+        P.text("spotify", SX + SW - P.tw("spotify"), t + 120, 13, K.dim), "music");
+
+      // ---- the calendar, January 2027 ----
+      const CX = W - 227, day = (n) => [CX + 30 * ((n + 4) % 7), 76 + 28 * Math.floor((n + 4) / 7)];
+      $("pg-days-box").innerHTML = box("pgd", 260, 2.68, (t) => {
+        let s = P.text("1:40", 15, t + 42, 44, K.ink) + P.text("friday", 17, t + 84, 13, K.ink) +
+          P.text("1 january 2027", 17, t + 104, 13, K.dim, 'id="pgd-date"') + P.text("today", 17, t + 124, 13, K.accent, 'id="pgd-away"') +
+          P.g("pgd-today", P.outline(17, t + 142, 66, 30, 6, K.line) + P.text("today", 30.5, t + 157, 13, K.ink), 'opacity="0"') +
+          P.text("timer", 17, t + 200, 13, K.dim);
+        let x = 17;
+        ["5m", "20m", "60m"].forEach((b) => { const w = P.tw(b) + 20; s += P.outline(x, t + 214, w, 30, 6, K.line) + P.text(b, x + 10, t + 229, 13, K.ink); x += w + 6; });
+        s += P.text("<", CX + 11, t + 33, 13, K.ink) + P.text(">", CX + 191, t + 33, 13, K.ink) + P.text("jan 2027", CX + 105 - P.tw("jan 2027") / 2, t + 33, 13, K.ink);
+        ["su", "mo", "tu", "we", "th", "fr", "sa"].forEach((n, i) => (s += P.text(n, CX + 15 + 30 * i - 7.2, t + 62, 12, K.dim)));
+        const [ax, ay] = day(1), [bx, by] = day(15);
+        s += P.fill(ax, t + ay, 30, 28, 6, K.accent, 'id="pgd-a"') + P.fill(bx, t + by, 30, 28, 6, K.line, 'id="pgd-b" opacity="0"');
+        for (let n = 1; n <= 31; n++) { const [dx, dy] = day(n); s += P.text(String(n), dx + 15 - P.tw(String(n)) / 2, t + dy + 14, 13, n === 1 ? K.paper : K.ink, `id="pgd-n${n}"`); }
+        return s;
+      }, "calendar");
+
+      // ---- pc status ----
+      const list = [
+        { name: "battery", note: "82%, 3 h left", art: "battery", meter: 82 },
+        { name: "volume", note: "60%", art: "volume", meter: 60, id: "pgp-vol" },
+        { name: "brightness", note: "80%", art: "sun", meter: 80 },
+        { name: "processor", note: "12%", art: "cpu", meter: 12, id: "pgp-cpu" },
+        { name: "memory", note: "7.4 of 16 gb", art: "memory", meter: 47 },
+        { name: "disk", note: "180 gb free", art: "disk", meter: 62 },
+        { name: "wifi", note: "home", art: "wifi" },
+        { name: "bluetooth", note: "off", art: "bluetooth" },
+      ];
+      $("pg-pc-box").innerHTML = box("pgp", P.listH(8), 2.6, () => P.rows(list, P.listH(8), W, 1), "pc status");
+      ["pg-music-cur", "pg-days-cur", "pg-pc-cur"].forEach((c) => ($(c).innerHTML = P.cursor(74)));
+
+      gsap.config({ force3D: false });
+      const tl = gsap.timeline({ paused: true });
+      const click = (id, t) => tl.to(id, { scale: 0.86, duration: 0.06, transformOrigin: "0 0" }, t - 0.06).to(id, { scale: 1, duration: 0.1 }, t);
+      const rise = (id, t) => tl.fromTo(id + " .line > span", { yPercent: 105 }, { yPercent: 0, duration: 0.36, ease: "expo.out", stagger: 0.07 }, t);
+
+      // Music comes up from below, and the song is dragged forward
+      const mx = (n) => 132 + (SX + (n / LEN) * SW) * 3.6, my = 340 + (1 + 78) * 3.6;
+      rise("#pg-music-head", 0);
+      tl.fromTo("#pg-music-box", { y: 420 }, { y: 0, duration: 0.42, ease: "expo.out" }, 0);
+      tl.fromTo("#pg-music-cur", { x: 1500, y: 1000 }, { x: mx(84), y: my, duration: 0.42, ease: "power3.out" }, 0.05);
+      click("#pg-music-cur", 0.5);
+      tl.to("#pg-music-cur", { x: mx(150), duration: 0.5, ease: "power2.inOut" }, 0.6);
+      tl.to("#pgm-bar", { attr: { width: (150 / LEN) * SW }, duration: 0.5, ease: "power2.inOut" }, 0.6);
+      tl.to("#pgm-knob", { attr: { cx: SX + (150 / LEN) * SW }, duration: 0.5, ease: "power2.inOut" }, 0.6);
+      const pos = gsap.parseEase("power2.inOut");
+      for (let i = 1; i <= 10; i++) tl.set("#pgm-pos", { textContent: mmss(84 + 66 * pos(i / 10)) }, 0.6 + i * 0.05);
+
+      // The calendar comes from the left
+      const dx = (n) => 84 + (day(n)[0] + 15) * 2.68, dy = (n) => 60 + (1 + day(n)[1] + 15) * 2.68;
+      rise("#pg-days-head", 1.5);
+      tl.fromTo("#pg-days-box", { x: -520 }, { x: 0, duration: 0.42, ease: "expo.out" }, 1.5);
+      tl.fromTo("#pg-days-cur", { x: 1560, y: 1000 }, { x: dx(15), y: dy(15), duration: 0.46, ease: "power3.out" }, 1.58);
+      click("#pg-days-cur", 2.1);
+      tl.set("#pgd-a", { opacity: 0 }, 2.1).set("#pgd-b", { opacity: 1 }, 2.1).set("#pgd-n1", { attr: { fill: K.accent } }, 2.1).set("#pgd-today", { opacity: 1 }, 2.1);
+      tl.set("#pgd-date", { textContent: "15 january 2027" }, 2.1).set("#pgd-away", { textContent: "in 14 days" }, 2.1);
+
+      // The pc page comes from the right, and the volume goes down
+      const vx = (n) => 600 + (203 + 1.2 * n) * 2.6, vy = 41 + (1 + 8 + 34 * 1.5) * 2.6;
+      tl.set("#pg-night", { clipPath: "inset(100% 0% 0% 0%)" }, 0);
+      rise("#pg-pc-head", 3);
+      tl.fromTo("#pg-pc-box", { x: 620 }, { x: 0, duration: 0.42, ease: "expo.out" }, 3);
+      tl.fromTo("#pg-pc-cur", { x: 1500, y: 1120 }, { x: vx(60), y: vy, duration: 0.42, ease: "power3.out" }, 3.05);
+      tl.to("#pg-pc-cur", { x: vx(25), duration: 0.36, ease: "power2.inOut" }, 3.52);
+      tl.to("#pgp-vol-bar", { attr: { width: 30 }, duration: 0.36, ease: "power2.inOut" }, 3.52);
+      for (let i = 1; i <= 7; i++) tl.set("#pgp-vol-note", { textContent: Math.round(60 - 35 * pos(i / 7)) + "%" }, 3.52 + i * 0.051);
+      tl.set("#pgp-cpu-note", { textContent: "9%" }, 3.8).set("#pgp-cpu-bar", { attr: { width: 10.8 } }, 3.8);
+      // Night comes up from the edge
+      tl.to("#pg-pc-box", { y: 1120, duration: 0.34, ease: "power3.in" }, 4.1).to("#pg-pc-cur", { opacity: 0, duration: 0.1 }, 4.1);
+      tl.to("#pg-pc-head .line > span", { yPercent: 105, duration: 0.2, ease: "power3.in" }, 4.1);
+      tl.to("#pg-night", { clipPath: "inset(0% 0% 0% 0%)", duration: 0.34, ease: "power3.inOut" }, 4.14);
+      window.__timelines["pages"] = tl;
+    }
+  </script>
+</template>

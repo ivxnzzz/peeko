@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Peeko thumbnail</title>
+    <script src="assets/peeko.js"></script>
+    <style>
+      @font-face { font-family: "Title Mono"; font-weight: 100 900; src: url("assets/fonts/JetBrainsMono-Bold.woff2"); }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #2c50bf; font-family: "Title Mono"; font-weight: 800; letter-spacing: -0.03em; color: #e8e9eb; white-space: pre; }
+      div { position: absolute; line-height: 1; }
+      #title { left: 104px; top: 50px; font-size: 168px; line-height: 1.16; }
+      #band { left: 0; top: 836px; width: 1920px; height: 244px; background: #172a66; }
+      #line { left: 0; top: 782px; width: 400px; height: 66px; background: #9db8ff; }
+      #face { left: 152px; top: 276px; }
+      #name { left: 104px; top: 872px; font-size: 150px; }
+      #free { right: 104px; top: 872px; font-size: 150px; color: #f0c27a; }
+    </style>
+  </head>
+  <body>
+    <div id="title">a tiny dock
+for windows</div>
+    <div id="band"></div>
+    <div id="line"></div>
+    <div id="face"></div>
+    <div id="name">peeko</div>
+    <div id="free">it's free</div>
+    <script>
+      // 22 times its real size. The line runs off both sides of the picture.
+      document.getElementById("face").innerHTML = Peeko.svg(128, 26, 22, Peeko.face("thumb"));
+    </script>
+  </body>
+</html>

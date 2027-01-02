@@ -1,0 +1,99 @@
+<template>
+  <style>
+    @font-face { font-family: "Peeko Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "JetBrains Mono"; }
+    svg text { font-family: "Peeko Mono"; }
+    .abs { position: absolute; left: 0; top: 0; }
+    .line { display: block; overflow: hidden; white-space: pre; line-height: 1.24; }
+    .line > span { display: inline-block; }
+    #type-sky { inset: 0; background: #f0c27a; }
+    #type-world { width: 1920px; height: 1080px; transform-origin: 0 0; }
+    #type-box { left: 270px; top: 850px; }
+    #type-alt { left: 270px; top: 540px; }
+    #type-head { position: absolute; left: 262px; top: 50px; color: #1a1b1e; font-size: 150px; font-weight: 800; letter-spacing: -0.03em; line-height: 190px; height: 190px; white-space: pre; }
+    #type-head .roll { position: absolute; left: 0; top: 0; height: 190px; overflow: hidden; }
+    #type-head .roll > span { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="type" data-width="1920" data-height="1080">
+    <div id="type-sky" class="abs"></div>
+    <div id="type-head">
+      <div class="roll"><span id="type-w0">press</span></div>
+      <div class="roll"><span id="type-w1">type a sum</span></div>
+      <div class="roll"><span id="type-w2">find a file</span></div>
+      <div class="roll"><span id="type-w3">start a timer</span></div>
+    </div>
+    <div id="type-world" class="abs" data-layout-allow-overflow>
+      <div id="type-alt" class="abs"></div>
+      <div id="type-box" class="abs"></div>
+    </div>
+  </div>
+  <script>
+    {
+      const P = window.Peeko, K = P.K, S = 3, W = 460, $ = (i) => document.getElementById(i);
+      const web = (q) => ({ name: "search web", note: q, art: "web" });
+      const note = (q) => [{ name: "notepad", note: "app", app: "notes" }, { name: "notes 2026.docx", note: "Documents", art: "file" }, { name: "my notes.pdf", note: "Downloads", art: "file" }, web(q)];
+      const windows = [{ name: "visual studio code", note: "main.rs - peeko - Visual Studio Code", app: "editor" }, { name: "file explorer", note: "Downloads", app: "files" }, { name: "file explorer", note: "Documents", app: "files" }];
+      const answer = { "1250*1": "1,250", "1250*12": "15,000", "1250*12+3": "15,003", "1250*12+30": "15,030", "1250*12+300": "15,300" };
+      const timer = (q) => { const n = q.split(" ")[1]; return [{ name: "/timer", note: n ? n + " minutes" : "minutes, like /timer 20", art: "clock" }]; };
+      // What the box shows after every key, and when that key is pressed
+      const states = [{ t: 0, q: "", rows: windows, side: "work" }];
+      [..."1250*12+300"].forEach((_, i, a) => { const q = a.slice(0, i + 1).join(""); states.push({ t: 1.7 + i * 0.09, q, rows: [...(answer[q] ? [{ name: "= " + answer[q], note: "enter to copy", art: "calc" }] : []), web(q)] }); });
+      [..."note"].forEach((_, i, a) => { const q = a.slice(0, i + 1).join(""); states.push({ t: 4.15 + i * 0.1, q, rows: note(q) }); });
+      [..."/timer 20"].forEach((_, i, a) => { if (i) { const q = a.slice(0, i + 1).join(""); states.push({ t: 5.8 + (i - 1) * 0.06, q, rows: timer(q) }); } });
+      const draw = (s, i) => {
+        const h = P.listH(s.rows.length), x = 31 + s.q.length * 7.8;
+        return P.g("type-s" + i, P.rows(s.rows, h, W) + P.input(W, s.side) + (s.q ? P.text(s.q, 31, P.INPUT_MID, 13, K.ink) : P.text("app, file, sum or /help", 31, P.INPUT_MID, 13, K.dim)) + P.ruleV(x + (s.q ? 0.5 : -3), P.INPUT_MID - 9, 18, K.accent), 'opacity="0"');
+      };
+      const shut = P.shutW("20:00"), off = (W - shut) / 2;
+      // The space bar is the same rectangle that becomes the box
+      $("type-box").innerHTML = P.svg(W, 50, S,
+        P.fill(118, -98, 342, 64, 8, "#000", 'id="type-lip"') + P.fill(118, -103.3, 342, 64, 8, K.paper, 'id="type-panel"') +
+        P.text("space", 252, -71, 24, K.ink, 'id="type-space"') +
+        P.g("type-in", states.map(draw).join("") + P.g("type-dock", P.dock("type", W)), 'opacity="0"') +
+        P.g("type-dock2", `<g transform="translate(${off} 0)">${P.dock("type2", shut, { time: "20:00", timer: true })}</g>`, 'opacity="0"') +
+        P.fill(0.5, 0, 1, 1, 7.5, "none", `id="type-edge" stroke="${K.line}" stroke-width="1" opacity="0"`));
+      $("type-alt").innerHTML = P.svg(106, 70, S, P.fill(0, 5.3, 106, 64, 8, "#000") + P.g("type-altcap", P.fill(0, 0, 106, 64, 8, K.paper) + P.text("alt", 31, 32, 24, K.ink)));
+
+      gsap.config({ force3D: false });
+      const tl = gsap.timeline({ paused: true });
+      const top = (n) => -46 - P.listH(n);
+      const size = (x, y, w, h, d, t, ease = "power3.out") => {
+        tl.to("#type-panel", { attr: { x, y, width: w, height: h }, duration: d, ease }, t);
+        tl.to("#type-edge", { attr: { x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1 }, duration: d, ease }, t);
+      };
+      // Words roll in from below, out over the top
+      const word = (i, t, end) => {
+        tl.set("#type-w" + i, { opacity: i ? 0 : 1 }, 0);
+        if (i) tl.set("#type-w" + i, { opacity: 1 }, t);
+        if (end) tl.set("#type-w" + i, { opacity: 0 }, end + 0.18);
+        if (i) tl.fromTo("#type-w" + i, { yPercent: 110 }, { yPercent: 0, duration: 0.34, ease: "expo.out" }, t);
+        else tl.fromTo("#type-w0", { yPercent: 110 }, { yPercent: 0, duration: 0.4, ease: "expo.out" }, 0);
+        if (end) tl.to("#type-w" + i, { yPercent: -110, duration: 0.18, ease: "power3.in" }, end);
+      };
+      word(0, 0, 1.15); word(1, 1.3, 3.8); word(2, 3.95, 5.65); word(3, 5.8);
+
+      tl.fromTo("#type-alt", { y: 560 }, { y: 0, duration: 0.5, ease: "back.out(1.3)" }, 0);
+      tl.fromTo("#type-box", { y: 560 }, { y: 0, duration: 0.5, ease: "back.out(1.3)" }, 0.07);
+      // Press, and the space bar grows into the box
+      tl.to("#type-altcap", { y: 5, duration: 0.06 }, 0.68);
+      tl.to(["#type-panel", "#type-space"], { y: 5, duration: 0.06 }, 0.71);
+      tl.to(["#type-panel", "#type-space"], { y: 0, duration: 0.08 }, 0.84);
+      tl.to("#type-alt", { x: -900, duration: 0.3, ease: "power3.in" }, 0.84);
+      tl.to("#type-space", { opacity: 0, duration: 0.1 }, 0.84).set("#type-lip", { opacity: 0 }, 0.84);
+      size(0, top(3), W, 50 - top(3), 0.38, 0.86, "power3.inOut");
+      tl.to("#type-in", { opacity: 1, duration: 0.14 }, 1.12).to("#type-edge", { opacity: 1, duration: 0.14 }, 1.12);
+      states.forEach((s, i) => {
+        tl.set("#type-s" + i, { opacity: 1 }, s.t);
+        if (states[i + 1]) tl.set("#type-s" + i, { opacity: 0 }, states[i + 1].t);
+        if (i && s.rows.length !== states[i - 1].rows.length) size(0, top(s.rows.length), W, 50 - top(s.rows.length), 0.08, s.t, "power2.out");
+      });
+      // Enter: the box closes and the dock counts down
+      tl.set("#type-in", { opacity: 0 }, 6.75).set("#type-dock2", { opacity: 1 }, 6.75);
+      size(off, 0, shut, 50, 0.16, 6.75);
+      const Z = 2.5, cx = 270 + (off + shut - 46) * S, cy = 850 + 25 * S;
+      tl.to("#type-world", { x: 1180 - cx * Z, y: 690 - cy * Z, scale: Z, duration: 0.55, ease: "power3.inOut" }, 6.8);
+      tl.set("#type2-time", { textContent: "19:59" }, 7.7);
+      window.__timelines["type"] = tl;
+    }
+  </script>
+</template>

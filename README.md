@@ -10,6 +10,10 @@ A tiny dock for Windows 10 and 11 (64-bit). It sits at the bottom of your main s
 
 These pictures are drawn by Peeko's own code with stand-in icons. On your PC it shows the real Windows icons.
 
+[![Watch the Peeko ad: a tiny dock for windows, it's free](promo/thumbnail.png)](promo/peeko-promo.mp4)
+
+**[Watch the ad](promo/peeko-promo.mp4)** (27 seconds, with sound). The icons, song and files in it are made up. How it was made is in [promo](promo/README.md).
+
 **Version 1.0.** The logic is tested, but it has had little use on real PCs so far. If something goes wrong, please [open an issue](https://github.com/ivxnzzz/peeko/issues).
 
 Peeko is free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/ivxnzzz) ☕

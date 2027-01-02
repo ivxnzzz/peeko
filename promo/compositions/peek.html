@@ -1,0 +1,114 @@
+<template>
+  <style>
+    @font-face { font-family: "Peeko Mono"; src: url("assets/fonts/JetBrainsMono-Regular.ttf"); }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "JetBrains Mono"; }
+    svg text { font-family: "Peeko Mono"; }
+    .abs { position: absolute; left: 0; top: 0; }
+    .line { display: block; overflow: hidden; white-space: pre; line-height: 1.24; }
+    .line > span { display: inline-block; }
+    #peek-sky { inset: 0; background: #2c50bf; }
+    #peek-world { width: 1920px; height: 1080px; transform-origin: 0 0; }
+    #peek-bar { left: -2000px; top: 1020px; width: 5920px; height: 1500px; background: #172a66; }
+    .peek-app { position: absolute; top: 1034px; width: 32px; height: 32px; border-radius: 7px; background: #34509f; }
+    #peek-dockwrap { left: 479px; top: 864px; }
+    #peek-facewrap { left: 793.6px; top: 952.4px; width: 332.8px; height: 67.6px; overflow: hidden; }
+    .title { position: absolute; left: 150px; color: #e8e9eb; font-weight: 800; letter-spacing: -0.03em; }
+    #peek-psst { top: 70px; font-size: 190px; }
+    #peek-t1, #peek-t2 { top: 128px; font-size: 104px; }
+    #peek-flood { inset: 0; background: #f0c27a; }
+  </style>
+  <div id="root" data-composition-id="peek" data-width="1920" data-height="1080">
+    <div id="peek-sky" class="abs"></div>
+    <div id="peek-world" class="abs" data-layout-allow-overflow>
+      <div id="peek-clipper" class="abs" style="width:1920px;height:1020px;overflow:hidden">
+        <div id="peek-dockwrap" class="abs"></div>
+        <div id="peek-facewrap" class="abs"></div>
+      </div>
+      <div id="peek-bar" class="abs"></div>
+      <div id="peek-apps" class="abs"></div>
+    </div>
+    <div id="peek-psst" class="title clip" data-start="0" data-duration="2.3" data-track-index="1"><span class="line"><span>psst,</span></span><span class="line"><span>down here</span></span></div>
+    <div id="peek-t1" class="title clip" data-start="2.7" data-duration="3.6" data-track-index="1"><span class="line"><span>a tiny dock</span></span><span class="line"><span>that hides until you need it</span></span></div>
+    <div id="peek-t2" class="title clip" data-start="6.3" data-duration="3" data-track-index="1"><span class="line"><span>hover an icon,</span></span><span class="line"><span>see its live windows</span></span></div>
+    <div id="peek-flood" class="abs"></div>
+    <div id="peek-cursor" class="abs"></div>
+  </div>
+  <script>
+    {
+      const P = window.Peeko, K = P.K, S = 2.6, $ = (i) => document.getElementById(i);
+      const VW = 184, VH = 136;
+      // A stand-in window: a folder with files, seen small
+      const win = (id, n, busy) => {
+        let s = P.fill(0, 0, 172, 102, 4, "#F4F5F7") + P.fill(0, 0, 172, 15, 4, "#DDE2EC") + P.fill(6, 5, 54, 5, 2.5, "#9AA5BA") + P.fill(0, 15, 38, 87, 0, "#E9ECF2");
+        for (let i = 0; i < 5; i++) s += P.fill(6, 23 + i * 11, 25 - (i * 7) % 11, 4, 2, "#B4BDCE");
+        for (let i = 0; i < n; i++) s += P.at(i < 2 && !busy ? P.ICON.files : P.ICON.notes, 45, 20 + i * 15, 11) + P.fill(61, 23.5 + i * 15, 42 + (i * 23) % 31, 4, 2, "#7F8AA0") + P.fill(146, 23.5 + i * 15, 18, 4, 2, "#C3CAD8");
+        if (busy) s += P.fill(45, 93, 119, 4, 2, "#CCD4E4") + P.fill(45, 93, 119, 4, 2, "#2C50BF", `id="${id}-load"`);
+        return s;
+      };
+      const card = (i, title, body) => {
+        const x = 1 + VW * i, y = -146;
+        return P.fill(x, y, VW, VH, 6, K.hover, `id="peek-card${i}" opacity="0"`) + P.text(title, x + 8, y + 14, 13, K.ink) +
+          P.sign("M6 6l12 12M18 6L6 18", x + VW - 21, y + 7, 14, K.dim) + `<g transform="translate(${x + 6} ${y + 28})">${body}</g>`;
+      };
+      $("peek-dockwrap").innerHTML = P.svg(370, 50, S,
+        P.g("peek-dock", P.fill(0, 0, 370, 50, 8, K.paper) + P.dock("peek", 370) + P.outline(0, 0, 370, 50, 8, K.line)) +
+        P.g("peek-tip", P.fill(0, -32, 206, 26, 6, K.paper) + P.outline(0, -32, 206, 26, 6, K.line) + P.text("file explorer, 2 windows", 9, -19, 13, K.ink), 'opacity="0"') +
+        P.g("peek-views", P.fill(-3, -150, 376, 144, 8, K.paper) + card(0, "Downloads", win("peek-w0", 4, true)) + card(1, "Documents", win("peek-w1", 5, false)) + P.outline(-3, -150, 376, 144, 8, K.line), 'opacity="0"'));
+      $("peek-facewrap").innerHTML = P.svg(128, 26, S, P.face("peek"));
+      $("peek-apps").innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="peek-app" style="left:${848 + i * 48}px"></div>`).join("");
+      $("peek-cursor").innerHTML = P.cursor(74);
+
+      gsap.config({ force3D: false });
+      const tl = gsap.timeline({ paused: true });
+      const cam = (x, y, z, sx, sy) => ({ x: sx - x * z, y: sy - y * z, scale: z });
+      const rise = (id, t) => tl.fromTo(id + " .line > span", { yPercent: 105 }, { yPercent: 0, duration: 0.5, ease: "expo.out", stagger: 0.1 }, t);
+      const drop = (id, t) => tl.to(id + " .line > span", { yPercent: 105, duration: 0.22, ease: "power3.in", stagger: 0.03 }, t);
+      const blink = (t) => tl.to("#peek-eyes", { scaleY: 0.1, duration: 0.07, ease: "power2.in" }, t).to("#peek-eyes", { scaleY: 1, duration: 0.1, ease: "power2.out" }, t + 0.09);
+
+      // Close on the edge of the screen: the face looks over it
+      tl.set("#peek-world", cam(960, 1016, 5, 960, 900), 0);
+      tl.set("#peek-dock", { y: 62 }, 0);
+      tl.set("#peek-eyes", { svgOrigin: "64 16" }, 0);
+      tl.fromTo("#peek-head", { y: 4.5 }, { y: 0, duration: 0.7, ease: "elastic.out(1, 0.6)" }, 0.1);
+      tl.fromTo("#peek-psst .line:nth-child(1) > span", { yPercent: 0 }, { yPercent: 0, duration: 0.1 }, 0);
+      tl.fromTo("#peek-psst .line:nth-child(2) > span", { yPercent: 105 }, { yPercent: 0, duration: 0.5, ease: "expo.out" }, 0.75);
+      blink(0.75); blink(1.5);
+      drop("#peek-psst", 1.95);
+      // Back to the whole screen
+      tl.to("#peek-world", { ...cam(0, 0, 1, 0, 0), duration: 0.9, ease: "power3.inOut" }, 1.9);
+      rise("#peek-t1", 2.75);
+      // The mouse rests on the face, and the dock comes
+      tl.fromTo("#peek-cursor", { x: 1560, y: 1120 }, { x: 975, y: 985, duration: 0.7, ease: "power3.out" }, 2.95);
+      tl.to("#peek-head", { y: 26, duration: 0.18, ease: "power2.in" }, 3.72).to("#peek-facewrap", { y: 70, duration: 0.24, ease: "power2.in" }, 3.72);
+      tl.to("#peek-dock", { y: 0, duration: 0.34, ease: "power3.out" }, 3.8);
+      // Along the icons: each gets its colours back under the mouse
+      const over = (id, a, b, lit) => {
+        tl.to("#peek-hot-" + id, { opacity: 1, duration: 0.06 }, a).to("#peek-hot-" + id, { opacity: 0, duration: 0.06 }, b);
+        if (!lit) tl.to("#peek-lit-" + id, { opacity: 1, duration: 0.12 }, a).to("#peek-lit-" + id, { opacity: 0, duration: 0.15 }, b);
+      };
+      const X = (i) => 479 + (25 + 40 * i) * S;
+      tl.to("#peek-cursor", { x: X(4), y: 932, duration: 0.35, ease: "power2.inOut" }, 4.3);
+      over("settings", 4.56, 4.86);
+      tl.to("#peek-cursor", { x: X(3), duration: 0.16, ease: "power2.inOut" }, 4.78); over("terminal", 4.86, 5.1);
+      tl.to("#peek-cursor", { x: X(2), duration: 0.16, ease: "power2.inOut" }, 5.02); over("editor", 5.1, 5.34, true);
+      tl.to("#peek-cursor", { x: X(1), duration: 0.16, ease: "power2.inOut" }, 5.26); over("browser", 5.34, 5.58);
+      tl.to("#peek-cursor", { x: X(0), duration: 0.18, ease: "power2.inOut" }, 5.5);
+      tl.to("#peek-hot-files", { opacity: 1, duration: 0.06 }, 5.6);
+      tl.set("#peek-tip", { opacity: 1 }, 5.66).set("#peek-tip", { opacity: 0 }, 6.2);
+      drop("#peek-t1", 6.0);
+      tl.fromTo("#peek-views", { y: 10 }, { y: 0, duration: 0.3, ease: "expo.out" }, 6.2).to("#peek-views", { opacity: 1, duration: 0.08 }, 6.2);
+      rise("#peek-t2", 6.35);
+      tl.fromTo("#peek-w0-load", { attr: { width: 14 } }, { attr: { width: 119 }, duration: 2.9, ease: "none" }, 6.2);
+      tl.to("#peek-cursor", { x: 720, y: 690, duration: 0.5, ease: "power2.inOut" }, 7.0);
+      tl.set("#peek-hot-files", { opacity: 0 }, 7.15).set("#peek-card0", { opacity: 1 }, 7.2);
+      tl.to("#peek-cursor", { x: 1215, y: 700, duration: 0.5, ease: "power2.inOut" }, 8.15);
+      tl.set("#peek-card0", { opacity: 0 }, 8.4).set("#peek-card1", { opacity: 1 }, 8.4);
+      tl.to("#peek-cursor", { scale: 0.86, duration: 0.07, transformOrigin: "0 0" }, 8.93).to("#peek-cursor", { scale: 1, duration: 0.1 }, 9.0);
+      // The window you click becomes the next scene
+      tl.fromTo("#peek-flood", { clipPath: "inset(557px 497px 258px 976px round 10px)", opacity: 0 }, { opacity: 1, duration: 0.1, ease: "none" }, 9.0);
+      tl.to("#peek-flood", { clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.38, ease: "power3.inOut" }, 9.06);
+      tl.to("#peek-cursor", { opacity: 0, duration: 0.12 }, 9.3);
+      window.__timelines["peek"] = tl;
+    }
+  </script>
+</template>
